@@ -19,8 +19,19 @@ case "${1:-}" in
     build/tests
     ;;
   app|install)
-    print -u2 "not yet implemented"
-    exit 1
+    rm -rf build/centi.app
+    mkdir -p build/centi.app/Contents/MacOS
+    swiftc $FLAGS -O Sources/*.swift -framework AppKit -framework Carbon -framework ServiceManagement -o build/centi.app/Contents/MacOS/centi
+    cp Resources/Info.plist build/centi.app/Contents/Info.plist
+    codesign --force --sign "${CENTI_SIGN_IDENTITY:--}" build/centi.app
+    if [[ $1 == install ]]; then
+      pkill -x centi || true
+      mkdir -p ~/Applications
+      rm -rf ~/Applications/centi.app
+      cp -R build/centi.app ~/Applications/centi.app
+      open ~/Applications/centi.app
+      print "If windows stop moving after a rebuild: run \`tccutil reset Accessibility local.centi\`, relaunch centi, and grant access again."
+    fi
     ;;
   *)
     print -u2 "usage: build.sh test|app|install"
