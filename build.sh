@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "${0:A:h}"
 mkdir -p build
-FLAGS=(-target x86_64-apple-macos14.0 -swift-version 5)
+MIN_OS=14.0
+FLAGS=(-swift-version 5)
+HOST=(-target $(uname -m)-apple-macos$MIN_OS)  # tests and build tools run on this Mac
 STALE=/Library/Developer/CommandLineTools/usr/include/swift/module.modulemap
 if [[ -f $STALE && -f ${STALE:h}/bridging.modulemap ]]; then
   # shortcut: hides a stale 2023 CLT modulemap that redefines SwiftBridging; drop once CLT is reinstalled cleanly
@@ -15,16 +17,21 @@ case "${1:-}" in
   test)
     SRCS=()
     for f in Sources/Geometry.swift Sources/Shortcuts.swift; do [[ -f $f ]] && SRCS+=($f); done
-    swiftc $FLAGS $SRCS Tests/main.swift -o build/tests
+    swiftc $FLAGS $HOST $SRCS Tests/main.swift -o build/tests
     build/tests
     ;;
   app|install)
     rm -rf build/centi.app
     mkdir -p build/centi.app/Contents/MacOS
-    swiftc $FLAGS -O Sources/*.swift -framework AppKit -framework Carbon -framework ServiceManagement -o build/centi.app/Contents/MacOS/centi
+    # Universal binary: Apple Silicon and Intel.
+    for arch in arm64 x86_64; do
+      swiftc $FLAGS -target $arch-apple-macos$MIN_OS -O Sources/*.swift \
+        -framework AppKit -framework Carbon -framework ServiceManagement -o build/centi-$arch
+    done
+    lipo -create build/centi-arm64 build/centi-x86_64 -output build/centi.app/Contents/MacOS/centi
     cp Resources/Info.plist build/centi.app/Contents/Info.plist
     if [[ ! -f build/centi.icns || Tools/make-icon.swift -nt build/centi.icns ]]; then
-      swiftc $FLAGS Tools/make-icon.swift -o build/make-icon
+      swiftc $FLAGS $HOST Tools/make-icon.swift -o build/make-icon
       rm -rf build/centi.iconset
       build/make-icon build/centi.iconset
       iconutil -c icns build/centi.iconset -o build/centi.icns
@@ -45,7 +52,7 @@ case "${1:-}" in
       cp -R build/centi.app ~/Applications/centi.app
       open ~/Applications/centi.app
       if [[ -z $IDENTITY ]]; then
-        print "If windows stop moving after a rebuild: run \`tccutil reset Accessibility local.centi\`, relaunch centi, and grant access again."
+        print "If windows stop moving after a rebuild: run \`tccutil reset Accessibility io.github.romanlikescoding.centi\`, relaunch centi, and grant access again."
         print "To make the permission stick across rebuilds, run Tools/make-signing-cert.sh once."
       fi
     fi
