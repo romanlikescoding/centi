@@ -8,7 +8,11 @@ centi is a tiny macOS menu bar app for people who want their windows lined up ex
 
 It does nothing until you ask: no timers, no background polling, 0% CPU when idle.
 
-<!-- Screenshots: assets/menu.png and assets/settings.png -->
+<p align="center">
+  <img src="assets/menu.png" width="275" alt="The centi menu">
+  &nbsp;&nbsp;
+  <img src="assets/settings.png" width="420" alt="The centi Settings window">
+</p>
 
 ## Features
 
