@@ -37,7 +37,35 @@ check(targetFrame(.topRight, window: w, visible: V3) == CGRect(x: 50, y: 0, widt
 check(targetFrame(.bottomLeft, window: w, visible: V3) == CGRect(x: 0, y: 25, width: 50, height: 26), "corner bottomLeft odd")
 check(targetFrame(.bottomRight, window: w, visible: V3) == CGRect(x: 50, y: 25, width: 51, height: 26), "corner bottomRight odd")
 
+check(targetFrame(.center, window: CGRect(x: 0, y: 0, width: 3000, height: 800), visible: V)
+      == CGRect(x: 0, y: 332, width: 2560, height: 800), "center shrinks one axis")
+check(targetFrame(.topLeft, window: w, visible: V) == CGRect(x: 0, y: 25, width: 1280, height: 707)
+      && targetFrame(.bottomRight, window: w, visible: V) == CGRect(x: 1280, y: 732, width: 1280, height: 708),
+      "corners on V")
+
 check(targetFrame(.maximize, window: w, visible: V) == V, "maximize")
 
+check(axRect(cocoa: CGRect(x: 0, y: 0, width: 2560, height: 1415), primaryHeight: 1440)
+      == CGRect(x: 0, y: 25, width: 2560, height: 1415), "flip primary")
+check(axRect(cocoa: CGRect(x: 0, y: 1440, width: 2560, height: 1600), primaryHeight: 1440)
+      == CGRect(x: 0, y: -1600, width: 2560, height: 1600), "flip screen above primary")
+check(axRect(cocoa: CGRect(x: -2560, y: 0, width: 2560, height: 1600), primaryHeight: 1440)
+      == CGRect(x: -2560, y: -160, width: 2560, height: 1600), "flip screen left of primary")
+
+let screens = [CGRect(x: 0, y: 0, width: 2560, height: 1440), CGRect(x: -2560, y: -160, width: 2560, height: 1600)]
+check(screenIndex(for: CGRect(x: -300, y: 100, width: 1000, height: 600), screens: screens) == 0, "screen by largest overlap")
+check(screenIndex(for: CGRect(x: -2000, y: 100, width: 800, height: 600), screens: screens) == 1, "window on left screen")
+check(screenIndex(for: CGRect(x: 9000, y: 9000, width: 10, height: 10), screens: screens) == nil, "window on no screen")
+
+check(anchoredFrame(.rightHalf, size: CGSize(width: 1600, height: 1415), visible: V)
+      == CGRect(x: 960, y: 25, width: 1600, height: 1415), "refit right half with min width")
+check(anchoredFrame(.center, size: CGSize(width: 900, height: 700), visible: V)
+      == CGRect(x: 830, y: 382, width: 900, height: 700), "refit center with refused size")
+
+let g = gridLines(size: CGSize(width: 2560, height: 1415))
+check(g.center == CGPoint(x: 1280, y: 707.5) && g.quarterXs == [640, 1920] && g.quarterYs == [353.75, 1061.25],
+      "grid lines")
+
 if failures == 0 { print("all \(total) checks passed") }
+else { print("\(failures) of \(total) checks failed") }
 exit(failures == 0 ? 0 : 1)

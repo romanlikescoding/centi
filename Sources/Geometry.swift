@@ -44,3 +44,34 @@ func anchoredFrame(_ p: Placement, size: CGSize, visible: CGRect) -> CGRect {
 func targetFrame(_ p: Placement, window: CGRect, visible: CGRect) -> CGRect {
     anchoredFrame(p, size: desiredSize(p, current: window.size, visible: visible), visible: visible)
 }
+
+/// Flips y between Cocoa (origin bottom-left of primary) and AX (origin top-left of primary). Its own inverse.
+func axRect(cocoa: CGRect, primaryHeight: CGFloat) -> CGRect {
+    CGRect(x: cocoa.minX, y: primaryHeight - cocoa.maxY, width: cocoa.width, height: cocoa.height)
+}
+
+/// Index of the screen (AX frames) with the largest overlap with `window`, or nil if none overlaps.
+func screenIndex(for window: CGRect, screens: [CGRect]) -> Int? {
+    var best: Int?
+    var bestArea: CGFloat = 0
+    for (i, s) in screens.enumerated() {
+        let r = s.intersection(window)
+        guard !r.isNull else { continue }
+        let area = r.width * r.height
+        if area > bestArea { best = i; bestArea = area }
+    }
+    return best
+}
+
+struct GridLines: Equatable {
+    var center: CGPoint
+    var quarterXs: [CGFloat]
+    var quarterYs: [CGFloat]
+}
+
+/// Local coordinates inside the overlay view: center and the quarter lines at 1/4 and 3/4.
+func gridLines(size: CGSize) -> GridLines {
+    GridLines(center: CGPoint(x: size.width / 2, y: size.height / 2),
+              quarterXs: [size.width / 4, size.width * 3 / 4],
+              quarterYs: [size.height / 4, size.height * 3 / 4])
+}
