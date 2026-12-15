@@ -31,7 +31,12 @@ case "${1:-}" in
     fi
     mkdir -p build/centi.app/Contents/Resources
     cp build/centi.icns build/centi.app/Contents/Resources/centi.icns
-    codesign --force --sign "${CENTI_SIGN_IDENTITY:--}" build/centi.app
+    # A stable identity keeps macOS's Accessibility grant across rebuilds (see Tools/make-signing-cert.sh).
+    IDENTITY=${CENTI_SIGN_IDENTITY:-}
+    if [[ -z $IDENTITY ]] && security find-identity -v -p codesigning | grep -q '"centi Local Signing"'; then
+      IDENTITY="centi Local Signing"
+    fi
+    codesign --force --sign "${IDENTITY:--}" build/centi.app
     if [[ $1 == install ]]; then
       pkill -x centi || true
       for _ in {1..30}; do pgrep -x centi >/dev/null || break; sleep 0.1; done
@@ -39,7 +44,10 @@ case "${1:-}" in
       rm -rf ~/Applications/centi.app
       cp -R build/centi.app ~/Applications/centi.app
       open ~/Applications/centi.app
-      print "If windows stop moving after a rebuild: run \`tccutil reset Accessibility local.centi\`, relaunch centi, and grant access again."
+      if [[ -z $IDENTITY ]]; then
+        print "If windows stop moving after a rebuild: run \`tccutil reset Accessibility local.centi\`, relaunch centi, and grant access again."
+        print "To make the permission stick across rebuilds, run Tools/make-signing-cert.sh once."
+      fi
     fi
     ;;
   *)
