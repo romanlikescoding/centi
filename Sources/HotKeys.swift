@@ -20,9 +20,11 @@ final class HotKeys {
         var nextID: UInt32 = 1
         for (action, shortcut) in table {
             var ref: EventHotKeyRef?
+            // Exclusive: fails when another app holds the combo exclusively, so Settings can flag the clash.
+            // Apps that register non-exclusively still share the combo undetected.
             let id = EventHotKeyID(signature: 0x63656E74 /* 'cent' */, id: nextID)
             let status = RegisterEventHotKey(shortcut.keyCode, carbonModifiers(shortcut.modifiers), id,
-                                             GetApplicationEventTarget(), 0, &ref)
+                                             GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &ref)
             if status == noErr, let ref {
                 refs.append(ref)
                 HotKeys.actions[nextID] = action

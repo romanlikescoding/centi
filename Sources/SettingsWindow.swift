@@ -187,6 +187,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     // MARK: NSWindowDelegate
 
+    func windowDidResignKey(_ notification: Notification) {
+        // Leaving the window mid-recording would otherwise keep every hotkey paused.
+        stopRecording()
+    }
+
     func windowWillClose(_ notification: Notification) {
         stopRecording()
         // Hand focus back to the app the user was in, so the next shortcut acts on its window.

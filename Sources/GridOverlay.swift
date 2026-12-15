@@ -86,6 +86,7 @@ final class GridOverlay {
             w.backgroundColor = .clear
             w.hasShadow = false
             w.ignoresMouseEvents = true
+            w.canHide = false  // stays up when centi hides itself after closing Settings
             w.level = .statusBar
             w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
             w.contentView = GridView(frame: NSRect(origin: .zero, size: screen.visibleFrame.size))
