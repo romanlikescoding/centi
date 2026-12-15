@@ -18,6 +18,7 @@ enum WindowMover {
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
         else { return fail() }
         let window = focused as! AXUIElement
+        AXUIElementSetMessagingTimeout(window, 1.0)
 
         var fs: CFTypeRef?
         if AXUIElementCopyAttributeValue(window, "AXFullScreen" as CFString, &fs) == .success,
@@ -29,17 +30,18 @@ enum WindowMover {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return fail() }
         let primaryHeight = screens[0].frame.height
+        let frames = screens.map { axRect(cocoa: $0.frame, primaryHeight: primaryHeight) }
         let visibles = screens.map { axRect(cocoa: $0.visibleFrame, primaryHeight: primaryHeight) }
         let current = CGRect(origin: pos, size: size)
-        guard let idx = screenIndex(for: current, screens: visibles) else { return fail() }
+        guard let idx = screenIndex(for: current, screens: frames) else { return fail() }
         let visible = visibles[idx]
 
         let target = targetFrame(p, window: current, visible: visible)
         write(window, size: target.size)
-        write(window, position: target.origin)
+        guard write(window, position: target.origin) == .success else { return fail() }
         write(window, size: target.size)
         if let actual = readSize(window, kAXSizeAttribute), actual != target.size {
-            write(window, position: anchoredFrame(p, size: actual, visible: visible).origin)
+            _ = write(window, position: anchoredFrame(p, size: actual, visible: visible).origin)
         }
         return true
     }
@@ -67,13 +69,17 @@ enum WindowMover {
         return sz
     }
 
-    private static func write(_ el: AXUIElement, size: CGSize) {
+    @discardableResult
+    private static func write(_ el: AXUIElement, size: CGSize) -> AXError {
         var s = size
-        if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(el, kAXSizeAttribute as CFString, v) }
+        guard let v = AXValueCreate(.cgSize, &s) else { return .failure }
+        return AXUIElementSetAttributeValue(el, kAXSizeAttribute as CFString, v)
     }
 
-    private static func write(_ el: AXUIElement, position: CGPoint) {
+    @discardableResult
+    private static func write(_ el: AXUIElement, position: CGPoint) -> AXError {
         var pt = position
-        if let v = AXValueCreate(.cgPoint, &pt) { AXUIElementSetAttributeValue(el, kAXPositionAttribute as CFString, v) }
+        guard let v = AXValueCreate(.cgPoint, &pt) else { return .failure }
+        return AXUIElementSetAttributeValue(el, kAXPositionAttribute as CFString, v)
     }
 }

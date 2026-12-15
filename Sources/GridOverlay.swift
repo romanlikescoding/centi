@@ -9,6 +9,10 @@ private final class GridView: NSView {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { false }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         let size = bounds.size
@@ -16,11 +20,19 @@ private final class GridView: NSView {
         let halo = NSColor.black.withAlphaComponent(0.25)
         let line = NSColor.white.withAlphaComponent(0.75)
 
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+
         func stroke(_ from: CGPoint, _ to: CGPoint, dashed: Bool) {
             for (color, width) in [(halo, CGFloat(3)), (line, CGFloat(1))] {
+                var a = from, b = to
+                if from.x == to.x { // vertical: snap x
+                    a.x = snapLineCenter(from.x, lineWidth: width, scale: scale); b.x = a.x
+                } else { // horizontal: snap y
+                    a.y = snapLineCenter(from.y, lineWidth: width, scale: scale); b.y = a.y
+                }
                 let path = NSBezierPath()
-                path.move(to: from)
-                path.line(to: to)
+                path.move(to: a)
+                path.line(to: b)
                 path.lineWidth = width
                 if dashed { path.setLineDash([6, 4], count: 2, phase: 0) }
                 color.setStroke()
@@ -35,7 +47,9 @@ private final class GridView: NSView {
 
         func dot(_ r: CGFloat, _ color: NSColor) {
             color.setFill()
-            NSBezierPath(ovalIn: NSRect(x: g.center.x - r, y: g.center.y - r, width: 2 * r, height: 2 * r)).fill()
+            let cx = snapLineCenter(g.center.x, lineWidth: 2 * r, scale: scale)
+            let cy = snapLineCenter(g.center.y, lineWidth: 2 * r, scale: scale)
+            NSBezierPath(ovalIn: NSRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r)).fill()
         }
         dot(4, halo)
         dot(3, line)

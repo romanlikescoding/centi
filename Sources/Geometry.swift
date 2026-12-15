@@ -63,6 +63,13 @@ func screenIndex(for window: CGRect, screens: [CGRect]) -> Int? {
     return best
 }
 
+/// Snaps a line's center to the device pixel grid: pixel center when width*scale is odd, pixel boundary when even.
+func snapLineCenter(_ v: CGFloat, lineWidth: CGFloat, scale: CGFloat) -> CGFloat {
+    let n = (lineWidth * scale).rounded()
+    if Int(n) % 2 == 0 { return (v * scale).rounded() / scale }
+    return ((v * scale).rounded(.down) + 0.5) / scale
+}
+
 struct GridLines: Equatable {
     var center: CGPoint
     var quarterXs: [CGFloat]

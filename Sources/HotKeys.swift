@@ -49,10 +49,13 @@ final class HotKeys {
                   GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                                     nil, MemoryLayout<EventHotKeyID>.size, nil, &id) == noErr
             else { return OSStatus(eventNotHandledErr) }
-            MainActor.assumeIsolated {
-                if let action = HotKeys.actions[id.id] { HotKeys.onAction?(action) }
+            guard id.signature == 0x63656E74 else { return OSStatus(eventNotHandledErr) }
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                guard let action = HotKeys.actions[id.id] else { return false }
+                HotKeys.onAction?(action)
+                return true
             }
-            return noErr
+            return handled ? noErr : OSStatus(eventNotHandledErr)
         }, 1, &spec, nil, nil)
         HotKeys.handlerInstalled = status == noErr
     }

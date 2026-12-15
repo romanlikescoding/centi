@@ -57,6 +57,12 @@ check(screenIndex(for: CGRect(x: -300, y: 100, width: 1000, height: 600), screen
 check(screenIndex(for: CGRect(x: -2000, y: 100, width: 800, height: 600), screens: screens) == 1, "window on left screen")
 check(screenIndex(for: CGRect(x: 9000, y: 9000, width: 10, height: 10), screens: screens) == nil, "window on no screen")
 
+let primaryH: CGFloat = 1440
+let builtInAX = axRect(cocoa: CGRect(x: 555, y: -900, width: 1440, height: 900), primaryHeight: primaryH)
+check(builtInAX == CGRect(x: 555, y: 1440, width: 1440, height: 900), "built-in below external flips to AX")
+check(screenIndex(for: CGRect(x: 700, y: 1500, width: 800, height: 600),
+                  screens: [CGRect(x: 0, y: 0, width: 2560, height: 1440), builtInAX]) == 1, "window on built-in below external")
+
 check(anchoredFrame(.rightHalf, size: CGSize(width: 1600, height: 1415), visible: V)
       == CGRect(x: 960, y: 25, width: 1600, height: 1415), "refit right half with min width")
 check(anchoredFrame(.center, size: CGSize(width: 900, height: 700), visible: V)
@@ -65,6 +71,12 @@ check(anchoredFrame(.center, size: CGSize(width: 900, height: 700), visible: V)
 let g = gridLines(size: CGSize(width: 2560, height: 1415))
 check(g.center == CGPoint(x: 1280, y: 707.5) && g.quarterXs == [640, 1920] && g.quarterYs == [353.75, 1061.25],
       "grid lines")
+
+// Rule: n = width*scale device px; even n -> center on a pixel boundary (round), odd n -> on a pixel center (floor + 0.5).
+check(snapLineCenter(1280, lineWidth: 1, scale: 1) == 1280.5, "snap 1x 1pt")
+check(snapLineCenter(1280, lineWidth: 3, scale: 1) == 1280.5, "snap 1x 3pt halo")
+check(snapLineCenter(353.75, lineWidth: 1, scale: 2) == 354.0, "snap 2x 1pt boundary")
+check(snapLineCenter(707.5, lineWidth: 1, scale: 1) == 707.5, "snap 1x already centered")
 
 check(targetPID(frontmost: nil, own: 42) == nil, "targetPID nil frontmost")
 check(targetPID(frontmost: 42, own: 42) == nil, "targetPID self")
