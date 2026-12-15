@@ -7,7 +7,9 @@ final class MenuController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
     private var hotKeys: HotKeys!
-    private var registered = Set<Action>()
+    private(set) var shortcuts: [Action: Shortcut] = decodeShortcuts(UserDefaults.standard.data(forKey: "shortcuts"))
+    private(set) var registered = Set<Action>()
+    private var hotKeysPaused = false
     private let grid = GridOverlay()
 
     private var shortcutsEnabled: Bool {
@@ -25,7 +27,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         UserDefaults.standard.register(defaults: ["shortcutsEnabled": true, "gridVisible": false])
         grid.isVisible = gridVisible
         hotKeys = HotKeys { [weak self] action in self?.perform(action) }
-        if shortcutsEnabled { registered = hotKeys.register(defaultShortcuts) }
+        reregister()
         if let button = statusItem.button {
             button.image = makeStatusIcon()
         }
@@ -52,20 +54,14 @@ final class MenuController: NSObject, NSMenuDelegate {
             let item = NSMenuItem(title: title, action: #selector(placeWindow(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = placement
-            if let sc = defaultShortcuts[.place(placement)], registered.contains(.place(placement)) {
-                item.keyEquivalent = sc.keyEquivalent
-                item.keyEquivalentModifierMask = [.control, .option]
-            }
+            showShortcut(of: .place(placement), on: item)
             menu.addItem(item)
         }
         menu.addItem(.separator())
         let gridItem = NSMenuItem(title: "Show Alignment Grid", action: #selector(toggleGrid), keyEquivalent: "")
         gridItem.target = self
         gridItem.state = grid.isVisible ? .on : .off
-        if let sc = defaultShortcuts[.toggleGrid], registered.contains(.toggleGrid) {
-            gridItem.keyEquivalent = sc.keyEquivalent
-            gridItem.keyEquivalentModifierMask = [.control, .option]
-        }
+        showShortcut(of: .toggleGrid, on: gridItem)
         menu.addItem(gridItem)
         menu.addItem(.separator())
         let shortcuts = NSMenuItem(title: "Shortcuts Enabled", action: #selector(toggleShortcuts), keyEquivalent: "")
@@ -103,12 +99,52 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     @objc private func toggleShortcuts() {
         shortcutsEnabled.toggle()
+        reregister()
+    }
+
+    var isShortcutsEnabled: Bool { shortcutsEnabled }
+
+    /// nil removes the action's shortcut.
+    func setShortcut(_ s: Shortcut?, for action: Action) {
+        shortcuts[action] = s
+        saveAndReregister()
+    }
+
+    func restoreDefaults() {
+        shortcuts = defaultShortcuts
+        saveAndReregister()
+    }
+
+    /// Pausing lets the Settings window record a combo centi itself uses. `registered` is kept as is.
+    func pauseHotKeys(_ paused: Bool) {
+        hotKeysPaused = paused
+        if paused { hotKeys.unregisterAll() } else { reregister() }
+    }
+
+    private func saveAndReregister() {
+        UserDefaults.standard.set(encodeShortcuts(shortcuts), forKey: "shortcuts")
+        reregister()
+    }
+
+    private func reregister() {
+        guard !hotKeysPaused else { return }  // registers on unpause
         if shortcutsEnabled {
-            registered = hotKeys.register(defaultShortcuts)
+            registered = hotKeys.register(shortcuts)
         } else {
             hotKeys.unregisterAll()
             registered = []
         }
+    }
+
+    private func showShortcut(of action: Action, on item: NSMenuItem) {
+        guard let sc = shortcuts[action], registered.contains(action) else { return }
+        item.keyEquivalent = sc.keyEquivalent
+        var mask: NSEvent.ModifierFlags = []
+        if sc.modifiers.contains(.control) { mask.insert(.control) }
+        if sc.modifiers.contains(.option) { mask.insert(.option) }
+        if sc.modifiers.contains(.shift) { mask.insert(.shift) }
+        if sc.modifiers.contains(.command) { mask.insert(.command) }
+        item.keyEquivalentModifierMask = mask
     }
 
     @objc private func toggleLaunchAtLogin() {
