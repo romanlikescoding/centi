@@ -27,7 +27,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         hotKeys = HotKeys { [weak self] action in self?.perform(action) }
         if shortcutsEnabled { registered = hotKeys.register(shortcutTable) }
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "rectangle.center.inset.filled", accessibilityDescription: "centi")
+            button.image = makeStatusIcon()
         }
         let menu = NSMenu()
         menu.delegate = self

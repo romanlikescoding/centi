@@ -23,6 +23,14 @@ case "${1:-}" in
     mkdir -p build/centi.app/Contents/MacOS
     swiftc $FLAGS -O Sources/*.swift -framework AppKit -framework Carbon -framework ServiceManagement -o build/centi.app/Contents/MacOS/centi
     cp Resources/Info.plist build/centi.app/Contents/Info.plist
+    if [[ ! -f build/centi.icns || Tools/make-icon.swift -nt build/centi.icns ]]; then
+      swiftc $FLAGS Tools/make-icon.swift -o build/make-icon
+      rm -rf build/centi.iconset
+      build/make-icon build/centi.iconset
+      iconutil -c icns build/centi.iconset -o build/centi.icns
+    fi
+    mkdir -p build/centi.app/Contents/Resources
+    cp build/centi.icns build/centi.app/Contents/Resources/centi.icns
     codesign --force --sign "${CENTI_SIGN_IDENTITY:--}" build/centi.app
     if [[ $1 == install ]]; then
       pkill -x centi || true
