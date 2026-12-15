@@ -75,3 +75,9 @@ func gridLines(size: CGSize) -> GridLines {
               quarterXs: [size.width / 4, size.width * 3 / 4],
               quarterYs: [size.height / 4, size.height * 3 / 4])
 }
+
+/// The pid whose focused window should move: nil when nothing is frontmost or centi itself is.
+func targetPID(frontmost: pid_t?, own: pid_t) -> pid_t? {
+    guard let frontmost, frontmost != own else { return nil }
+    return frontmost
+}

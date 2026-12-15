@@ -66,6 +66,10 @@ let g = gridLines(size: CGSize(width: 2560, height: 1415))
 check(g.center == CGPoint(x: 1280, y: 707.5) && g.quarterXs == [640, 1920] && g.quarterYs == [353.75, 1061.25],
       "grid lines")
 
+check(targetPID(frontmost: nil, own: 42) == nil, "targetPID nil frontmost")
+check(targetPID(frontmost: 42, own: 42) == nil, "targetPID self")
+check(targetPID(frontmost: 7, own: 42) == 7, "targetPID other")
+
 if failures == 0 { print("all \(total) checks passed") }
 else { print("\(failures) of \(total) checks failed") }
 exit(failures == 0 ? 0 : 1)

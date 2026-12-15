@@ -21,6 +21,21 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        let placements: [(String, Placement)?] = [
+            ("Center Window", .center), nil,
+            ("Left Half", .leftHalf), ("Right Half", .rightHalf),
+            ("Top Left", .topLeft), ("Top Right", .topRight),
+            ("Bottom Left", .bottomLeft), ("Bottom Right", .bottomRight),
+            ("Maximize", .maximize),
+        ]
+        for entry in placements {
+            guard let (title, placement) = entry else { menu.addItem(.separator()); continue }
+            let item = NSMenuItem(title: title, action: #selector(placeWindow(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = placement
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
         if !AXIsProcessTrusted() {
             let item = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(openAccessibilitySettings), keyEquivalent: "")
             item.target = self
@@ -28,6 +43,10 @@ final class MenuController: NSObject, NSMenuDelegate {
             menu.addItem(.separator())
         }
         menu.addItem(NSMenuItem(title: "Quit centi", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+    }
+
+    @objc private func placeWindow(_ sender: NSMenuItem) {
+        if let p = sender.representedObject as? Placement { WindowMover.apply(p) }
     }
 
     @objc private func openAccessibilitySettings() {
