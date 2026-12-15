@@ -12,7 +12,7 @@ final class HotKeys {
         HotKeys.onAction = onAction
     }
 
-    /// Registers ⌃⌥ + key for each entry. Returns the actions that registered successfully.
+    /// Registers each shortcut with its own modifiers. Returns the actions that registered successfully.
     func register(_ table: [Action: Shortcut]) -> Set<Action> {
         unregisterAll()
         installHandlerIfNeeded()
@@ -21,7 +21,7 @@ final class HotKeys {
         for (action, shortcut) in table {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: 0x63656E74 /* 'cent' */, id: nextID)
-            let status = RegisterEventHotKey(shortcut.keyCode, UInt32(controlKey | optionKey), id,
+            let status = RegisterEventHotKey(shortcut.keyCode, carbonModifiers(shortcut.modifiers), id,
                                              GetApplicationEventTarget(), 0, &ref)
             if status == noErr, let ref {
                 refs.append(ref)

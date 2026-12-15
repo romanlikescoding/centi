@@ -1,26 +1,134 @@
+import Foundation
+
 enum Action: Hashable {
     case place(Placement)
     case toggleGrid
 }
 
-/// All shortcuts use ⌃⌥. keyCode is a Carbon virtual key code.
-struct Shortcut {
-    let keyCode: UInt32
-    let keyEquivalent: String
+extension Action {
+    /// Settings rows and menu items appear in this order.
+    static let menuOrder: [Action] = [
+        .place(.center), .place(.leftHalf), .place(.rightHalf), .place(.topLeft), .place(.topRight),
+        .place(.bottomLeft), .place(.bottomRight), .place(.maximize), .toggleGrid,
+    ]
+
+    /// Stable key used when saving shortcuts.
+    var id: String {
+        switch self {
+        case .place(let p): return "\(p)"
+        case .toggleGrid: return "toggleGrid"
+        }
+    }
+
+    init?(id: String) {
+        guard let match = Action.menuOrder.first(where: { $0.id == id }) else { return nil }
+        self = match
+    }
+
+    var title: String {
+        switch self {
+        case .place(.center): return "Center Window"
+        case .place(.leftHalf): return "Left Half"
+        case .place(.rightHalf): return "Right Half"
+        case .place(.topLeft): return "Top Left"
+        case .place(.topRight): return "Top Right"
+        case .place(.bottomLeft): return "Bottom Left"
+        case .place(.bottomRight): return "Bottom Right"
+        case .place(.maximize): return "Maximize"
+        case .toggleGrid: return "Show Alignment Grid"
+        }
+    }
 }
 
-// NSLeftArrowFunctionKey / NSRightArrowFunctionKey as literal scalars, so this file needs no AppKit.
-private let leftArrow = "\u{F702}"
-private let rightArrow = "\u{F703}"
+struct Modifiers: OptionSet, Hashable, Codable {
+    let rawValue: Int
+    static let control = Modifiers(rawValue: 1)
+    static let option = Modifiers(rawValue: 2)
+    static let shift = Modifiers(rawValue: 4)
+    static let command = Modifiers(rawValue: 8)
+}
 
-let shortcutTable: [Action: Shortcut] = [
-    .place(.center): Shortcut(keyCode: 8, keyEquivalent: "c"),
-    .place(.leftHalf): Shortcut(keyCode: 123, keyEquivalent: leftArrow),
-    .place(.rightHalf): Shortcut(keyCode: 124, keyEquivalent: rightArrow),
-    .place(.topLeft): Shortcut(keyCode: 32, keyEquivalent: "u"),
-    .place(.topRight): Shortcut(keyCode: 34, keyEquivalent: "i"),
-    .place(.bottomLeft): Shortcut(keyCode: 38, keyEquivalent: "j"),
-    .place(.bottomRight): Shortcut(keyCode: 40, keyEquivalent: "k"),
-    .place(.maximize): Shortcut(keyCode: 36, keyEquivalent: "\r"),
-    .toggleGrid: Shortcut(keyCode: 5, keyEquivalent: "g"),
+/// keyCode is a Carbon virtual key code. keyName is what the Settings window shows;
+/// keyEquivalent is the character NSMenuItem needs to display the same key.
+struct Shortcut: Hashable, Codable {
+    let keyCode: UInt32
+    let modifiers: Modifiers
+    let keyName: String
+    let keyEquivalent: String
+
+    /// Modifier symbols in Apple's order (⌃⌥⇧⌘), then the key.
+    var display: String {
+        let symbols: [(Modifiers, String)] = [(.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+        return symbols.filter { modifiers.contains($0.0) }.map { $0.1 }.joined() + keyName
+    }
+}
+
+// Keys whose name or menu character can't be derived from the typed character.
+// Menu characters are NSEvent function-key scalars, written out so this file needs no AppKit.
+private let specialKeys: [UInt32: (name: String, equivalent: String)] = [
+    123: ("←", "\u{F702}"), 124: ("→", "\u{F703}"), 125: ("↓", "\u{F701}"), 126: ("↑", "\u{F700}"),
+    36: ("↩", "\r"), 48: ("⇥", "\t"), 49: ("Space", " "), 117: ("⌦", "\u{F728}"),
+    115: ("Home", "\u{F729}"), 119: ("End", "\u{F72B}"), 116: ("PgUp", "\u{F72C}"), 121: ("PgDn", "\u{F72D}"),
+    122: ("F1", "\u{F704}"), 120: ("F2", "\u{F705}"), 99: ("F3", "\u{F706}"), 118: ("F4", "\u{F707}"),
+    96: ("F5", "\u{F708}"), 97: ("F6", "\u{F709}"), 98: ("F7", "\u{F70A}"), 100: ("F8", "\u{F70B}"),
+    101: ("F9", "\u{F70C}"), 109: ("F10", "\u{F70D}"), 103: ("F11", "\u{F70E}"), 111: ("F12", "\u{F70F}"),
 ]
+
+func makeShortcut(keyCode: UInt32, characters: String, modifiers: Modifiers) -> Shortcut {
+    if let special = specialKeys[keyCode] {
+        return Shortcut(keyCode: keyCode, modifiers: modifiers, keyName: special.name, keyEquivalent: special.equivalent)
+    }
+    return Shortcut(keyCode: keyCode, modifiers: modifiers,
+                    keyName: characters.uppercased(), keyEquivalent: characters.lowercased())
+}
+
+let defaultShortcuts: [Action: Shortcut] = {
+    let mods: Modifiers = [.control, .option]
+    let keys: [(Action, UInt32, String)] = [
+        (.place(.center), 8, "c"), (.place(.leftHalf), 123, ""), (.place(.rightHalf), 124, ""),
+        (.place(.topLeft), 32, "u"), (.place(.topRight), 34, "i"), (.place(.bottomLeft), 38, "j"),
+        (.place(.bottomRight), 40, "k"), (.place(.maximize), 36, "\r"), (.toggleGrid, 5, "g"),
+    ]
+    return Dictionary(uniqueKeysWithValues: keys.map { ($0.0, makeShortcut(keyCode: $0.1, characters: $0.2, modifiers: mods)) })
+}()
+
+enum ShortcutCheck: Equatable {
+    case ok
+    case needsModifier
+    case duplicate(Action)
+}
+
+func check(_ s: Shortcut, for action: Action, in table: [Action: Shortcut]) -> ShortcutCheck {
+    guard !s.modifiers.isDisjoint(with: [.control, .option, .command]) else { return .needsModifier }
+    for (other, existing) in table where other != action
+        && existing.keyCode == s.keyCode && existing.modifiers == s.modifiers {
+        return .duplicate(other)
+    }
+    return .ok
+}
+
+/// Carbon modifier mask for RegisterEventHotKey (controlKey, optionKey, shiftKey, cmdKey).
+func carbonModifiers(_ m: Modifiers) -> UInt32 {
+    var mask: UInt32 = 0
+    if m.contains(.control) { mask |= 4096 }
+    if m.contains(.option) { mask |= 2048 }
+    if m.contains(.shift) { mask |= 512 }
+    if m.contains(.command) { mask |= 256 }
+    return mask
+}
+
+/// Saves the table as JSON keyed by action id. An action missing from the table has no shortcut.
+func encodeShortcuts(_ t: [Action: Shortcut]) -> Data {
+    let byID = Dictionary(uniqueKeysWithValues: t.map { ($0.key.id, $0.value) })
+    return (try? JSONEncoder().encode(byID)) ?? Data()
+}
+
+/// Missing or unreadable data means the user never customized anything: use the defaults.
+func decodeShortcuts(_ d: Data?) -> [Action: Shortcut] {
+    guard let d, let byID = try? JSONDecoder().decode([String: Shortcut].self, from: d) else { return defaultShortcuts }
+    var table: [Action: Shortcut] = [:]
+    for (id, shortcut) in byID {
+        if let action = Action(id: id) { table[action] = shortcut }
+    }
+    return table
+}

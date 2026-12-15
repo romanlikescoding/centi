@@ -83,9 +83,31 @@ check(targetPID(frontmost: 42, own: 42) == nil, "targetPID self")
 check(targetPID(frontmost: 7, own: 42) == 7, "targetPID other")
 
 let allActions: [Action] = Placement.allCases.map { .place($0) } + [.toggleGrid]
-check(allActions.count == 9 && allActions.allSatisfy { shortcutTable[$0] != nil } && shortcutTable.count == 9, "shortcut table complete")
-check(Set(shortcutTable.values.map { $0.keyCode }).count == 9, "shortcut keycodes unique")
-check(shortcutTable[.place(.center)]!.keyCode == 8, "center is C")
+check(allActions.count == 9 && allActions.allSatisfy { defaultShortcuts[$0] != nil } && defaultShortcuts.count == 9, "shortcut table complete")
+check(Set(defaultShortcuts.values.map { $0.keyCode }).count == 9, "shortcut keycodes unique")
+check(defaultShortcuts[.place(.center)]!.keyCode == 8, "center is C")
+
+// Shortcut model (settings window)
+check(defaultShortcuts[.place(.center)]!.display == "⌃⌥C" && defaultShortcuts[.place(.leftHalf)]!.display == "⌃⌥←", "default display")
+check(makeShortcut(keyCode: 0, characters: "a", modifiers: [.command, .shift, .control]).display == "⌃⇧⌘A", "display order")
+let ret = makeShortcut(keyCode: 36, characters: "\r", modifiers: [.control])
+let f1 = makeShortcut(keyCode: 122, characters: "\u{F704}", modifiers: [.control])
+let space = makeShortcut(keyCode: 49, characters: " ", modifiers: [.control])
+check(ret.keyName == "↩" && ret.keyEquivalent == "\r" && f1.keyName == "F1" && f1.keyEquivalent == "\u{F704}"
+      && space.keyName == "Space" && space.keyEquivalent == " ", "special keys")
+check(carbonModifiers([.control, .option]) == 6144 && carbonModifiers([.command, .shift]) == 768, "carbon mask")
+check(check(makeShortcut(keyCode: 0, characters: "a", modifiers: []), for: .place(.center), in: defaultShortcuts) == .needsModifier, "needs modifier")
+check(check(makeShortcut(keyCode: 0, characters: "a", modifiers: [.shift]), for: .place(.center), in: defaultShortcuts) == .needsModifier, "shift only rejected")
+let ctrlOptC = makeShortcut(keyCode: 8, characters: "c", modifiers: [.control, .option])
+check(check(ctrlOptC, for: .place(.leftHalf), in: defaultShortcuts) == .duplicate(.place(.center)), "duplicate detected")
+check(check(ctrlOptC, for: .place(.center), in: defaultShortcuts) == .ok, "same action not duplicate")
+check(decodeShortcuts(encodeShortcuts(defaultShortcuts)) == defaultShortcuts, "round trip")
+var withoutGrid = defaultShortcuts
+withoutGrid[.toggleGrid] = nil
+let reloaded = decodeShortcuts(encodeShortcuts(withoutGrid))
+check(reloaded[.toggleGrid] == nil && reloaded.count == 8, "cleared survives round trip")
+check(decodeShortcuts(Data("nope".utf8)) == defaultShortcuts && decodeShortcuts(nil) == defaultShortcuts, "garbage decodes to defaults")
+check(Action.menuOrder.count == 9 && Action.menuOrder.allSatisfy { Action(id: $0.id) == $0 }, "ids round trip")
 
 if failures == 0 { print("all \(total) checks passed") }
 else { print("\(failures) of \(total) checks failed") }

@@ -25,7 +25,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         UserDefaults.standard.register(defaults: ["shortcutsEnabled": true, "gridVisible": false])
         grid.isVisible = gridVisible
         hotKeys = HotKeys { [weak self] action in self?.perform(action) }
-        if shortcutsEnabled { registered = hotKeys.register(shortcutTable) }
+        if shortcutsEnabled { registered = hotKeys.register(defaultShortcuts) }
         if let button = statusItem.button {
             button.image = makeStatusIcon()
         }
@@ -52,7 +52,7 @@ final class MenuController: NSObject, NSMenuDelegate {
             let item = NSMenuItem(title: title, action: #selector(placeWindow(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = placement
-            if let sc = shortcutTable[.place(placement)], registered.contains(.place(placement)) {
+            if let sc = defaultShortcuts[.place(placement)], registered.contains(.place(placement)) {
                 item.keyEquivalent = sc.keyEquivalent
                 item.keyEquivalentModifierMask = [.control, .option]
             }
@@ -62,7 +62,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         let gridItem = NSMenuItem(title: "Show Alignment Grid", action: #selector(toggleGrid), keyEquivalent: "")
         gridItem.target = self
         gridItem.state = grid.isVisible ? .on : .off
-        if let sc = shortcutTable[.toggleGrid], registered.contains(.toggleGrid) {
+        if let sc = defaultShortcuts[.toggleGrid], registered.contains(.toggleGrid) {
             gridItem.keyEquivalent = sc.keyEquivalent
             gridItem.keyEquivalentModifierMask = [.control, .option]
         }
@@ -104,7 +104,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     @objc private func toggleShortcuts() {
         shortcutsEnabled.toggle()
         if shortcutsEnabled {
-            registered = hotKeys.register(shortcutTable)
+            registered = hotKeys.register(defaultShortcuts)
         } else {
             hotKeys.unregisterAll()
             registered = []
