@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 
+@MainActor
 enum WindowMover {
     /// Moves the frontmost app's focused window. Beeps and returns false when there is nothing usable to move.
     @discardableResult
@@ -11,6 +12,7 @@ enum WindowMover {
         else { return fail() }
 
         let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0) // a hung app must not freeze centi
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &focused) == .success,
               let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()

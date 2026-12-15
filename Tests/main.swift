@@ -70,6 +70,11 @@ check(targetPID(frontmost: nil, own: 42) == nil, "targetPID nil frontmost")
 check(targetPID(frontmost: 42, own: 42) == nil, "targetPID self")
 check(targetPID(frontmost: 7, own: 42) == 7, "targetPID other")
 
+let allActions: [Action] = Placement.allCases.map { .place($0) } + [.toggleGrid]
+check(allActions.count == 9 && allActions.allSatisfy { shortcutTable[$0] != nil } && shortcutTable.count == 9, "shortcut table complete")
+check(Set(shortcutTable.values.map { $0.keyCode }).count == 9, "shortcut keycodes unique")
+check(shortcutTable[.place(.center)]!.keyCode == 8, "center is C")
+
 if failures == 0 { print("all \(total) checks passed") }
 else { print("\(failures) of \(total) checks failed") }
 exit(failures == 0 ? 0 : 1)

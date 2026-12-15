@@ -26,6 +26,7 @@ case "${1:-}" in
     codesign --force --sign "${CENTI_SIGN_IDENTITY:--}" build/centi.app
     if [[ $1 == install ]]; then
       pkill -x centi || true
+      for _ in {1..30}; do pgrep -x centi >/dev/null || break; sleep 0.1; done
       mkdir -p ~/Applications
       rm -rf ~/Applications/centi.app
       cp -R build/centi.app ~/Applications/centi.app

@@ -1,12 +1,24 @@
 import AppKit
 import ApplicationServices
+import ServiceManagement
 
 @MainActor
 final class MenuController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
+    private var hotKeys: HotKeys!
+    private var registered = Set<Action>()
+
+    private var shortcutsEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: "shortcutsEnabled") }
+        set { UserDefaults.standard.set(newValue, forKey: "shortcutsEnabled") }
+    }
+
     override init() {
         super.init()
+        UserDefaults.standard.register(defaults: ["shortcutsEnabled": true])
+        hotKeys = HotKeys { [weak self] action in self?.perform(action) }
+        if shortcutsEnabled { registered = hotKeys.register(shortcutTable) }
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: "rectangle.center.inset.filled", accessibilityDescription: "centi")
         }
@@ -33,16 +45,54 @@ final class MenuController: NSObject, NSMenuDelegate {
             let item = NSMenuItem(title: title, action: #selector(placeWindow(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = placement
+            if let sc = shortcutTable[.place(placement)], registered.contains(.place(placement)) {
+                item.keyEquivalent = sc.keyEquivalent
+                item.keyEquivalentModifierMask = [.control, .option]
+            }
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        let shortcuts = NSMenuItem(title: "Shortcuts Enabled", action: #selector(toggleShortcuts), keyEquivalent: "")
+        shortcuts.target = self
+        shortcuts.state = shortcutsEnabled ? .on : .off
+        menu.addItem(shortcuts)
+        let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login)
         if !AXIsProcessTrusted() {
             let item = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(openAccessibilitySettings), keyEquivalent: "")
             item.target = self
             menu.addItem(item)
-            menu.addItem(.separator())
         }
+        menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit centi", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+    }
+
+    private func perform(_ action: Action) {
+        switch action {
+        case .place(let p): WindowMover.apply(p)
+        case .toggleGrid: break // no-op until Task 6
+        }
+    }
+
+    @objc private func toggleShortcuts() {
+        shortcutsEnabled.toggle()
+        if shortcutsEnabled {
+            registered = hotKeys.register(shortcutTable)
+        } else {
+            hotKeys.unregisterAll()
+            registered = []
+        }
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            else { try SMAppService.mainApp.register() }
+        } catch {
+            NSSound.beep()
+        }
     }
 
     @objc private func placeWindow(_ sender: NSMenuItem) {
