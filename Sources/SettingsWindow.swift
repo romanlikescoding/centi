@@ -70,25 +70,37 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             rows.addArrangedSubview(row)
         }
 
-        let help = NSTextField(labelWithString: "Click a box and press new keys. Esc cancels · ⌫ removes the shortcut.")
+        let help = NSTextField(wrappingLabelWithString: "Click a box and press new keys.\nEsc cancels · ⌫ removes the shortcut.")
         help.textColor = .secondaryLabelColor
         help.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        help.alignment = .center
+        help.preferredMaxLayoutWidth = rows.fittingSize.width  // wrap to the rows' width instead of widening the window
         let restore = NSButton(title: "Restore Defaults", target: self, action: #selector(restoreClicked))
         restore.bezelStyle = .rounded
 
         let content = NSStackView(views: [rows, help, restore])
         content.orientation = .vertical
-        content.alignment = .leading
+        content.alignment = .centerX
         content.spacing = 14
         content.edgeInsets = NSEdgeInsets(top: 20, left: 20, bottom: 20, right: 20)
         content.setCustomSpacing(8, after: help)
+        // Centered stacks don't apply side insets on their own; pin the rows to give the window its side margins.
+        rows.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20).isActive = true
+        rows.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20).isActive = true
 
         window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "centi Settings"
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.contentView = content
-        window.setContentSize(content.fittingSize)
+    }
+
+    /// Fits the window to its content, keeping the title bar where it is when a red note appears or goes away.
+    private func fitWindow() {
+        guard let content = window.contentView else { return }
+        let size = window.frameRect(forContentRect: NSRect(origin: .zero, size: content.fittingSize)).size
+        let top = window.frame.maxY
+        window.setFrame(NSRect(x: window.frame.minX, y: top - size.height, width: size.width, height: size.height), display: true)
     }
 
     private func refresh() {
@@ -103,6 +115,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             notes[action]?.stringValue = note ?? ""
             notes[action]?.isHidden = note == nil
         }
+        fitWindow()
     }
 
     // MARK: Recording
