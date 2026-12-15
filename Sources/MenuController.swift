@@ -10,6 +10,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     private(set) var shortcuts: [Action: Shortcut] = decodeShortcuts(UserDefaults.standard.data(forKey: "shortcuts"))
     private(set) var registered = Set<Action>()
     private var hotKeysPaused = false
+    private var settings: SettingsWindowController?
     private let grid = GridOverlay()
 
     private var shortcutsEnabled: Bool {
@@ -81,6 +82,10 @@ final class MenuController: NSObject, NSMenuDelegate {
             item.target = self
             menu.addItem(item)
         }
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        settingsItem.keyEquivalentModifierMask = [.command]
+        menu.addItem(settingsItem)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit centi", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
     }
@@ -162,6 +167,21 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     @objc private func placeWindow(_ sender: NSMenuItem) {
         if let p = sender.representedObject as? Placement { WindowMover.apply(p) }
+    }
+
+    @objc private func openSettings() {
+        if settings == nil {
+            let controller = SettingsWindowController(
+                shortcuts: { [weak self] in self?.shortcuts ?? [:] },
+                registered: { [weak self] in self?.registered ?? [] },
+                isEnabled: { [weak self] in self?.isShortcutsEnabled ?? false },
+                onSet: { [weak self] action, shortcut in self?.setShortcut(shortcut, for: action) },
+                onRestore: { [weak self] in self?.restoreDefaults() },
+                onRecording: { [weak self] recording in self?.pauseHotKeys(recording) })
+            controller.onClose = { [weak self] in self?.settings = nil }
+            settings = controller
+        }
+        settings?.show()
     }
 
     @objc private func openAccessibilitySettings() {
