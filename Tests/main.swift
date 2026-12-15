@@ -109,6 +109,31 @@ check(reloaded[.toggleGrid] == nil && reloaded.count == 8, "cleared survives rou
 check(decodeShortcuts(Data("nope".utf8)) == defaultShortcuts && decodeShortcuts(nil) == defaultShortcuts, "garbage decodes to defaults")
 check(Action.menuOrder.count == 9 && Action.menuOrder.allSatisfy { Action(id: $0.id) == $0 }, "ids round trip")
 
+// Release polish
+check(Action.menuOrder.map { $0.id } == ["center", "leftHalf", "rightHalf", "topLeft", "topRight",
+                                         "bottomLeft", "bottomRight", "maximize", "toggleGrid"], "saved ids pinned")
+let del = makeShortcut(keyCode: 51, characters: "\u{7F}", modifiers: [.control, .option])
+let padEnter = makeShortcut(keyCode: 76, characters: "\u{3}", modifiers: [.control, .option])
+let pad5 = makeShortcut(keyCode: 87, characters: "5", modifiers: [.control, .option])
+check(del.display == "⌃⌥⌫" && del.keyEquivalent == "\u{8}" && padEnter.display == "⌃⌥⌤" && pad5.display == "⌃⌥Keypad 5",
+      "delete and keypad keys named")
+let dead = makeShortcut(keyCode: 10, characters: "", modifiers: [.control])
+let ctrlChar = makeShortcut(keyCode: 110, characters: "\u{10}", modifiers: [.control])
+check(dead.keyName == "Key 10" && dead.keyEquivalent == "" && ctrlChar.keyName == "Key 110", "unprintable keys fall back to key number")
+check(check(makeShortcut(keyCode: 12, characters: "q", modifiers: [.command]), for: .place(.center), in: defaultShortcuts) == .reserved
+      && check(makeShortcut(keyCode: 0, characters: "a", modifiers: [.command, .shift]), for: .place(.center), in: defaultShortcuts) == .reserved,
+      "command alone reserved")
+check(check(makeShortcut(keyCode: 8, characters: "c", modifiers: [.command, .control]), for: .place(.center), in: defaultShortcuts) == .ok
+      && check(makeShortcut(keyCode: 8, characters: "c", modifiers: [.command, .option]), for: .place(.center), in: defaultShortcuts) == .ok,
+      "command with control or option allowed")
+var custom = defaultShortcuts
+custom[.place(.center)] = makeShortcut(keyCode: 8, characters: "c", modifiers: [.control, .option, .command])
+var json = try! JSONSerialization.jsonObject(with: encodeShortcuts(custom)) as! [String: Any]
+json["leftHalf"] = ["junk": 1]
+let partly = decodeShortcuts(try! JSONSerialization.data(withJSONObject: json))
+check(partly.count == 9 && partly[.place(.center)] == custom[.place(.center)] && partly[.place(.leftHalf)] == defaultShortcuts[.place(.leftHalf)],
+      "one bad entry keeps the rest")
+
 if failures == 0 { print("all \(total) checks passed") }
 else { print("\(failures) of \(total) checks failed") }
 exit(failures == 0 ? 0 : 1)

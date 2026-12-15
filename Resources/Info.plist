@@ -12,5 +12,6 @@
   <key>CFBundleIconFile</key><string>centi</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Roman Garcia. MIT License.</string>
 </dict>
 </plist>

@@ -88,7 +88,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         rows.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20).isActive = true
         rows.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20).isActive = true
 
-        window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window = SettingsPanel(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "centi Settings"
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -103,7 +103,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.setFrame(NSRect(x: window.frame.minX, y: top - size.height, width: size.width, height: size.height), display: true)
     }
 
-    private func refresh() {
+    func refresh() {
         let table = shortcuts()
         let live = registered()
         for action in Action.menuOrder {
@@ -184,7 +184,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                                     characters: event.charactersIgnoringModifiers ?? "", modifiers: mods)
         switch check(shortcut, for: action, in: shortcuts()) {
         case .ok: onSet(action, shortcut)
-        case .needsModifier: messages[action] = "Use ⌃, ⌥ or ⌘"
+        case .needsModifier: messages[action] = "Use ⌃ or ⌥"
+        case .reserved: messages[action] = "⌘ shortcuts need ⌃ or ⌥ too"
         case .duplicate(let other): messages[action] = "Already used by \(other.title)"
         }
         stopRecording()
@@ -210,5 +211,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         // Hand focus back to the app the user was in, so the next shortcut acts on its window.
         NSApp.hide(nil)
         onClose?()
+    }
+}
+
+/// centi has no main menu, so the window handles ⌘W and Esc itself.
+/// While a box is recording, the key monitor sees these keys first and records or cancels instead.
+private final class SettingsPanel: NSWindow {
+    override func cancelOperation(_ sender: Any?) { performClose(nil) }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers == "w" {
+            performClose(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 }

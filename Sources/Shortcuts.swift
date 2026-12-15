@@ -12,10 +12,17 @@ extension Action {
         .place(.bottomLeft), .place(.bottomRight), .place(.maximize), .toggleGrid,
     ]
 
-    /// Stable key used when saving shortcuts.
+    /// Stable key used when saving shortcuts. Never change these: saved settings depend on them.
     var id: String {
         switch self {
-        case .place(let p): return "\(p)"
+        case .place(.center): return "center"
+        case .place(.leftHalf): return "leftHalf"
+        case .place(.rightHalf): return "rightHalf"
+        case .place(.topLeft): return "topLeft"
+        case .place(.topRight): return "topRight"
+        case .place(.bottomLeft): return "bottomLeft"
+        case .place(.bottomRight): return "bottomRight"
+        case .place(.maximize): return "maximize"
         case .toggleGrid: return "toggleGrid"
         }
     }
@@ -67,16 +74,29 @@ struct Shortcut: Hashable, Codable {
 // Menu characters are NSEvent function-key scalars, written out so this file needs no AppKit.
 private let specialKeys: [UInt32: (name: String, equivalent: String)] = [
     123: ("←", "\u{F702}"), 124: ("→", "\u{F703}"), 125: ("↓", "\u{F701}"), 126: ("↑", "\u{F700}"),
-    36: ("↩", "\r"), 48: ("⇥", "\t"), 49: ("Space", " "), 117: ("⌦", "\u{F728}"),
+    36: ("↩", "\r"), 48: ("⇥", "\t"), 49: ("Space", " "), 117: ("⌦", "\u{F728}"), 51: ("⌫", "\u{8}"),
+    76: ("⌤", "\u{3}"),
     115: ("Home", "\u{F729}"), 119: ("End", "\u{F72B}"), 116: ("PgUp", "\u{F72C}"), 121: ("PgDn", "\u{F72D}"),
     122: ("F1", "\u{F704}"), 120: ("F2", "\u{F705}"), 99: ("F3", "\u{F706}"), 118: ("F4", "\u{F707}"),
     96: ("F5", "\u{F708}"), 97: ("F6", "\u{F709}"), 98: ("F7", "\u{F70A}"), 100: ("F8", "\u{F70B}"),
     101: ("F9", "\u{F70C}"), 109: ("F10", "\u{F70D}"), 103: ("F11", "\u{F70E}"), 111: ("F12", "\u{F70F}"),
 ]
 
+// Keypad digits type the same characters as the number row, so name them apart.
+private let keypadDigits: [UInt32: String] = [
+    82: "0", 83: "1", 84: "2", 85: "3", 86: "4", 87: "5", 88: "6", 89: "7", 91: "8", 92: "9",
+]
+
 func makeShortcut(keyCode: UInt32, characters: String, modifiers: Modifiers) -> Shortcut {
     if let special = specialKeys[keyCode] {
         return Shortcut(keyCode: keyCode, modifiers: modifiers, keyName: special.name, keyEquivalent: special.equivalent)
+    }
+    if let digit = keypadDigits[keyCode] {
+        return Shortcut(keyCode: keyCode, modifiers: modifiers, keyName: "Keypad \(digit)", keyEquivalent: digit)
+    }
+    // Dead keys type nothing and some keys type invisible control characters: show the key number instead.
+    if characters.isEmpty || characters.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) {
+        return Shortcut(keyCode: keyCode, modifiers: modifiers, keyName: "Key \(keyCode)", keyEquivalent: "")
     }
     return Shortcut(keyCode: keyCode, modifiers: modifiers,
                     keyName: characters.uppercased(), keyEquivalent: characters.lowercased())
@@ -95,11 +115,14 @@ let defaultShortcuts: [Action: Shortcut] = {
 enum ShortcutCheck: Equatable {
     case ok
     case needsModifier
+    case reserved
     case duplicate(Action)
 }
 
 func check(_ s: Shortcut, for action: Action, in table: [Action: Shortcut]) -> ShortcutCheck {
     guard !s.modifiers.isDisjoint(with: [.control, .option, .command]) else { return .needsModifier }
+    // ⌘ or ⇧⌘ alone belongs to app menus (⌘Q, ⌘W, ⇧⌘S…); a global hotkey there would steal it from every app.
+    guard !s.modifiers.isDisjoint(with: [.control, .option]) else { return .reserved }
     for (other, existing) in table where other != action
         && existing.keyCode == s.keyCode && existing.modifiers == s.modifiers {
         return .duplicate(other)
@@ -125,10 +148,16 @@ func encodeShortcuts(_ t: [Action: Shortcut]) -> Data {
 
 /// Missing or unreadable data means the user never customized anything: use the defaults.
 func decodeShortcuts(_ d: Data?) -> [Action: Shortcut] {
-    guard let d, let byID = try? JSONDecoder().decode([String: Shortcut].self, from: d) else { return defaultShortcuts }
+    guard let d, let byID = try? JSONDecoder().decode([String: Lenient].self, from: d) else { return defaultShortcuts }
     var table: [Action: Shortcut] = [:]
-    for (id, shortcut) in byID {
-        if let action = Action(id: id) { table[action] = shortcut }
+    for (id, entry) in byID {
+        // An unreadable entry falls back to that action's default; the rest are kept.
+        if let action = Action(id: id) { table[action] = entry.shortcut ?? defaultShortcuts[action] }
     }
     return table
+}
+
+private struct Lenient: Decodable {
+    let shortcut: Shortcut?
+    init(from decoder: Decoder) throws { shortcut = try? Shortcut(from: decoder) }
 }

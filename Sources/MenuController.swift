@@ -86,6 +86,9 @@ final class MenuController: NSObject, NSMenuDelegate {
         settingsItem.target = self
         settingsItem.keyEquivalentModifierMask = [.command]
         menu.addItem(settingsItem)
+        let about = NSMenuItem(title: "About centi", action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit centi", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
     }
@@ -105,6 +108,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     @objc private func toggleShortcuts() {
         shortcutsEnabled.toggle()
         reregister()
+        settings?.refresh()
     }
 
     var isShortcutsEnabled: Bool { shortcutsEnabled }
@@ -167,6 +171,15 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     @objc private func placeWindow(_ sender: NSMenuItem) {
         if let p = sender.representedObject as? Placement { WindowMover.apply(p) }
+    }
+
+    @objc private func showAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: NSAttributedString(string: "Perfect window alignment from the menu bar.\ngithub.com/romanlikescoding/centi",
+                                         attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                                                      .foregroundColor: NSColor.secondaryLabelColor]),
+        ])
     }
 
     @objc private func openSettings() {
