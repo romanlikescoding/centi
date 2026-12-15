@@ -8,15 +8,22 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     private var hotKeys: HotKeys!
     private var registered = Set<Action>()
+    private let grid = GridOverlay()
 
     private var shortcutsEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: "shortcutsEnabled") }
         set { UserDefaults.standard.set(newValue, forKey: "shortcutsEnabled") }
     }
 
+    private var gridVisible: Bool {
+        get { UserDefaults.standard.bool(forKey: "gridVisible") }
+        set { UserDefaults.standard.set(newValue, forKey: "gridVisible") }
+    }
+
     override init() {
         super.init()
-        UserDefaults.standard.register(defaults: ["shortcutsEnabled": true])
+        UserDefaults.standard.register(defaults: ["shortcutsEnabled": true, "gridVisible": false])
+        grid.isVisible = gridVisible
         hotKeys = HotKeys { [weak self] action in self?.perform(action) }
         if shortcutsEnabled { registered = hotKeys.register(shortcutTable) }
         if let button = statusItem.button {
@@ -52,6 +59,15 @@ final class MenuController: NSObject, NSMenuDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        let gridItem = NSMenuItem(title: "Show Alignment Grid", action: #selector(toggleGrid), keyEquivalent: "")
+        gridItem.target = self
+        gridItem.state = grid.isVisible ? .on : .off
+        if let sc = shortcutTable[.toggleGrid], registered.contains(.toggleGrid) {
+            gridItem.keyEquivalent = sc.keyEquivalent
+            gridItem.keyEquivalentModifierMask = [.control, .option]
+        }
+        menu.addItem(gridItem)
+        menu.addItem(.separator())
         let shortcuts = NSMenuItem(title: "Shortcuts Enabled", action: #selector(toggleShortcuts), keyEquivalent: "")
         shortcuts.target = self
         shortcuts.state = shortcutsEnabled ? .on : .off
@@ -72,8 +88,13 @@ final class MenuController: NSObject, NSMenuDelegate {
     private func perform(_ action: Action) {
         switch action {
         case .place(let p): WindowMover.apply(p)
-        case .toggleGrid: break // no-op until Task 6
+        case .toggleGrid: toggleGrid()
         }
+    }
+
+    @objc private func toggleGrid() {
+        grid.isVisible.toggle()
+        gridVisible = grid.isVisible
     }
 
     @objc private func toggleShortcuts() {

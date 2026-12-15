@@ -1,0 +1,83 @@
+import AppKit
+
+private final class GridWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+private final class GridView: NSView {
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let size = bounds.size
+        let g = gridLines(size: size)
+        let halo = NSColor.black.withAlphaComponent(0.25)
+        let line = NSColor.white.withAlphaComponent(0.75)
+
+        func stroke(_ from: CGPoint, _ to: CGPoint, dashed: Bool) {
+            for (color, width) in [(halo, CGFloat(3)), (line, CGFloat(1))] {
+                let path = NSBezierPath()
+                path.move(to: from)
+                path.line(to: to)
+                path.lineWidth = width
+                if dashed { path.setLineDash([6, 4], count: 2, phase: 0) }
+                color.setStroke()
+                path.stroke()
+            }
+        }
+
+        stroke(CGPoint(x: g.center.x, y: 0), CGPoint(x: g.center.x, y: size.height), dashed: false)
+        stroke(CGPoint(x: 0, y: g.center.y), CGPoint(x: size.width, y: g.center.y), dashed: false)
+        for x in g.quarterXs { stroke(CGPoint(x: x, y: 0), CGPoint(x: x, y: size.height), dashed: true) }
+        for y in g.quarterYs { stroke(CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y), dashed: true) }
+
+        func dot(_ r: CGFloat, _ color: NSColor) {
+            color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: g.center.x - r, y: g.center.y - r, width: 2 * r, height: 2 * r)).fill()
+        }
+        dot(4, halo)
+        dot(3, line)
+    }
+}
+
+@MainActor
+final class GridOverlay {
+    private var windows: [NSWindow] = []
+
+    var isVisible: Bool = false {
+        didSet {
+            guard isVisible != oldValue else { return }
+            rebuild()
+        }
+    }
+
+    init() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.isVisible == true { self?.rebuild() } }
+        }
+    }
+
+    private func rebuild() {
+        for w in windows { w.orderOut(nil); w.close() }
+        windows = []
+        guard isVisible else { return }
+        for screen in NSScreen.screens {
+            let w = GridWindow(contentRect: screen.visibleFrame, styleMask: .borderless, backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            w.isOpaque = false
+            w.backgroundColor = .clear
+            w.hasShadow = false
+            w.ignoresMouseEvents = true
+            w.level = .statusBar
+            w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+            w.contentView = GridView(frame: NSRect(origin: .zero, size: screen.visibleFrame.size))
+            w.setFrame(screen.visibleFrame, display: false)
+            w.orderFrontRegardless()
+            windows.append(w)
+        }
+    }
+}
