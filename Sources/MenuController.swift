@@ -25,6 +25,14 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     override init() {
         super.init()
+        // When centi's last titled window (Settings, About) closes, hand focus back to the app the user was in,
+        // or the next shortcut targets centi and moves nothing. macOS makes a new About panel each time, so watch all windows.
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            MainActor.assumeIsolated {
+                guard let closing = note.object as? NSWindow, closing.styleMask.contains(.titled) else { return }
+                if !NSApp.windows.contains(where: { $0 !== closing && $0.isVisible && $0.styleMask.contains(.titled) }) { NSApp.hide(nil) }
+            }
+        }
         UserDefaults.standard.register(defaults: ["shortcutsEnabled": true, "gridVisible": false])
         grid.isVisible = gridVisible
         hotKeys = HotKeys { [weak self] action in self?.perform(action) }

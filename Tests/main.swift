@@ -126,6 +126,9 @@ check(check(makeShortcut(keyCode: 12, characters: "q", modifiers: [.command]), f
 check(check(makeShortcut(keyCode: 8, characters: "c", modifiers: [.command, .control]), for: .place(.center), in: defaultShortcuts) == .ok
       && check(makeShortcut(keyCode: 8, characters: "c", modifiers: [.command, .option]), for: .place(.center), in: defaultShortcuts) == .ok,
       "command with control or option allowed")
+check(makeShortcut(keyCode: 105, characters: "\u{F710}", modifiers: [.control]).keyName == "F13"
+      && makeShortcut(keyCode: 80, characters: "\u{F716}", modifiers: [.control]).keyName == "F19"
+      && makeShortcut(keyCode: 114, characters: "\u{F746}", modifiers: [.control]).keyName == "Key 114", "F13-F19 named, other private-use keys fall back")
 var custom = defaultShortcuts
 custom[.place(.center)] = makeShortcut(keyCode: 8, characters: "c", modifiers: [.control, .option, .command])
 var json = try! JSONSerialization.jsonObject(with: encodeShortcuts(custom)) as! [String: Any]

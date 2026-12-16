@@ -208,9 +208,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         stopRecording()
-        // Hand focus back to the app the user was in, so the next shortcut acts on its window.
-        NSApp.hide(nil)
-        onClose?()
+        onClose?()  // MenuController hands focus back to the previous app
     }
 }
 

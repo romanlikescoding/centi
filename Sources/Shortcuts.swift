@@ -80,6 +80,8 @@ private let specialKeys: [UInt32: (name: String, equivalent: String)] = [
     122: ("F1", "\u{F704}"), 120: ("F2", "\u{F705}"), 99: ("F3", "\u{F706}"), 118: ("F4", "\u{F707}"),
     96: ("F5", "\u{F708}"), 97: ("F6", "\u{F709}"), 98: ("F7", "\u{F70A}"), 100: ("F8", "\u{F70B}"),
     101: ("F9", "\u{F70C}"), 109: ("F10", "\u{F70D}"), 103: ("F11", "\u{F70E}"), 111: ("F12", "\u{F70F}"),
+    105: ("F13", "\u{F710}"), 107: ("F14", "\u{F711}"), 113: ("F15", "\u{F712}"), 106: ("F16", "\u{F713}"),
+    64: ("F17", "\u{F714}"), 79: ("F18", "\u{F715}"), 80: ("F19", "\u{F716}"),
 ]
 
 // Keypad digits type the same characters as the number row, so name them apart.
@@ -94,8 +96,8 @@ func makeShortcut(keyCode: UInt32, characters: String, modifiers: Modifiers) -> 
     if let digit = keypadDigits[keyCode] {
         return Shortcut(keyCode: keyCode, modifiers: modifiers, keyName: "Keypad \(digit)", keyEquivalent: digit)
     }
-    // Dead keys type nothing and some keys type invisible control characters: show the key number instead.
-    if characters.isEmpty || characters.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) {
+    // Dead keys type nothing and some keys type invisible control or private-use characters: show the key number instead.
+    if characters.isEmpty || characters.unicodeScalars.contains(where: { [.control, .privateUse].contains($0.properties.generalCategory) }) {
         return Shortcut(keyCode: keyCode, modifiers: modifiers, keyName: "Key \(keyCode)", keyEquivalent: "")
     }
     return Shortcut(keyCode: keyCode, modifiers: modifiers,
