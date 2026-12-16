@@ -57,8 +57,18 @@ case "${1:-}" in
       fi
     fi
     ;;
+  dmg)
+    # Needs dmgbuild: pip3 install --user dmgbuild
+    "$0" app
+    swiftc $FLAGS $HOST Tools/make-dmg-background.swift -o build/make-dmg-background
+    build/make-dmg-background build/dmg-background.png 1
+    build/make-dmg-background build/dmg-background@2x.png 2
+    tiffutil -cathidpicheck build/dmg-background.png build/dmg-background@2x.png -out build/dmg-background.tiff
+    rm -f build/centi.dmg
+    python3 -m dmgbuild -s Tools/dmg-settings.py centi build/centi.dmg
+    ;;
   *)
-    print -u2 "usage: build.sh test|app|install"
+    print -u2 "usage: build.sh test|app|install|dmg"
     exit 2
     ;;
 esac

@@ -54,6 +54,7 @@ You need the Xcode Command Line Tools (`xcode-select --install`). Xcode itself i
 ./build.sh test     # run the tests
 ./build.sh app      # build build/centi.app (universal: Apple Silicon + Intel)
 ./build.sh install  # build, copy to ~/Applications, and launch
+./build.sh dmg      # build build/centi.dmg with the drag-to-Applications window (needs: pip3 install --user dmgbuild)
 ```
 
 Builds are ad-hoc signed by default, so macOS asks for the Accessibility permission again after every rebuild. To avoid that, run `Tools/make-signing-cert.sh` once. It creates a local signing certificate in your login keychain, and `build.sh` uses it automatically.
